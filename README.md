@@ -530,9 +530,11 @@ tools\mutation-audit.cmd      # 逐个把修复退回去，跑套件，看是否
 ## 开发
 
 ```powershell
-node tools/verify.cjs          # 离线回归（86 项）
+node tools/verify.cjs          # 离线回归（134 项）
 tools\mutation-audit.cmd       # 变异审计（14 个变异）
 ```
+
+最后一条检查会核对 README 这里写的项数与实际一致：数字漂了会直接 FAIL（这条检查自己也占一项）。
 
 `tools/verify.cjs` 把**真实的 `lib/client.js`** 装进一个假客户端环境里跑：模拟 `window.__ModuleLoader__`、一个最小 React 运行时（hooks + 渲染 + 事件）、以及一个假 `ctx`（slots + sessions）。它验证的是：
 

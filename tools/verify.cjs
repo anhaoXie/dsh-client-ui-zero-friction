@@ -869,6 +869,21 @@ let submitError = null;
 
 
 
+  /* ---------- 文档里写的项数必须等于实际项数 ---------- */
+  /* 这条检查会把自己也算进去（+1）。README 之前写着「86 项」而实际早已 133——
+     文档数字没人守就会一直漂，和代码不一致的验收文档等于没有。 */
+  const claimed = fs
+    .readFileSync(path.join(PKG, "README.md"), "utf8")
+    .match(/离线回归（(\d+) 项）/);
+  const expectedTotal = results.length + 1;
+  check(
+    "README 记录的离线回归项数与实际一致",
+    Boolean(claimed) && Number(claimed[1]) === expectedTotal,
+    claimed
+      ? "README " + claimed[1] + " 项 / 实际 " + expectedTotal + " 项"
+      : "README 里找不到「离线回归（N 项）」",
+  );
+
   console.log("\n" + (results.every((r) => r.ok) ? "全部通过" : "有失败项") +
     "：" + results.filter((r) => r.ok).length + "/" + results.length);
   process.exit(results.every((r) => r.ok) ? 0 : 1);
