@@ -42,10 +42,14 @@ if (-not (Test-Path (Join-Path $PackagePath 'lib\client.js'))) {
 # ---------- 1 & 2. 改 package.json（先备份） ----------
 $pkgFile = Join-Path $ProfileDir 'package.json'
 $backupDir = Join-Path $ProfileDir '.install-backup'
-New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-Copy-Item $pkgFile (Join-Path $backupDir "package.json.$stamp") -Force
-Write-Host "已备份 package.json → .install-backup\package.json.$stamp"
+# -WhatIf 必须真的什么都不写：旧实现连备份都会先建出来，
+# 一个"只看看会发生什么"的预览却往 profile 里加了 .install-backup。
+if (-not $WhatIf) {
+  New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
+  Copy-Item $pkgFile (Join-Path $backupDir "package.json.$stamp") -Force
+  Write-Host "已备份 package.json → .install-backup\package.json.$stamp"
+}
 
 $json = Get-Content $pkgFile -Raw -Encoding UTF8 | ConvertFrom-Json
 $spec = 'link:' + ($PackagePath -replace '\\', '/')
@@ -83,21 +87,23 @@ if ($WhatIf) {
 }
 
 # ---------- 3. pnpm install ----------
-$pnpm = Join-Path $InstallDir 'resources\runtime\pnpm\bin\pnpm.mjs'
-if (-not (Test-Path $pnpm)) { throw "找不到 DSH 自带的 pnpm：$pnpm（用 -InstallDir 指定安装目录）" }
-
-$nodeCmd = Get-Command node -ErrorAction SilentlyContinue
-$node = if ($nodeCmd) { $nodeCmd.Source } else { $null }
-if (-not $node) {
-  $bundled = Join-Path $InstallDir 'resources\runtime\bin\node.exe'
-  if (Test-Path $bundled) { $node = $bundled }
-}
-if (-not $node) { throw "找不到 node（系统 PATH 和 DSH 自带目录里都没有）" }
-
-Write-Host "用 $node 跑 pnpm install …"
 if ($WhatIf) {
-  Write-Host "[WhatIf] 跳过安装"
+  # 预览不应该要求本机真的装了 DSH 自带的 pnpm/node：
+  # 旧实现先检查 pnpm 存在、再打印 [WhatIf]，在没有 DSH 的机器上预览直接抛错。
+  Write-Host "[WhatIf] 跳过 pnpm install（既不改 profile，也不要求 pnpm/node 存在）"
 } else {
+  $pnpm = Join-Path $InstallDir 'resources\runtime\pnpm\bin\pnpm.mjs'
+  if (-not (Test-Path $pnpm)) { throw "找不到 DSH 自带的 pnpm：$pnpm（用 -InstallDir 指定安装目录）" }
+
+  $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
+  $node = if ($nodeCmd) { $nodeCmd.Source } else { $null }
+  if (-not $node) {
+    $bundled = Join-Path $InstallDir 'resources\runtime\bin\node.exe'
+    if (Test-Path $bundled) { $node = $bundled }
+  }
+  if (-not $node) { throw "找不到 node（系统 PATH 和 DSH 自带目录里都没有）" }
+
+  Write-Host "用 $node 跑 pnpm install …"
   Push-Location $ProfileDir
   try {
     & $node $pnpm install

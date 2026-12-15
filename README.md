@@ -532,6 +532,8 @@ tools\mutation-audit.cmd      # 逐个把修复退回去，跑套件，看是否
 ```powershell
 node tools/verify.cjs          # 离线回归（134 项）
 tools\mutation-audit.cmd       # 变异审计（14 个变异）
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\test-install-whatif.ps1
+                               # install.ps1 -WhatIf 不得写任何文件（4 项断言）
 ```
 
 最后一条检查会核对 README 这里写的项数与实际一致：数字漂了会直接 FAIL（这条检查自己也占一项）。
