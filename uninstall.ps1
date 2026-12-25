@@ -24,7 +24,8 @@
 param(
   [string]$ProfileDir = "$env:USERPROFILE\.dsh\profiles\desktop",
   [string]$PackageName = 'dsh-client-ui-zero-friction',
-  [switch]$RemoveNodeModules
+  [switch]$RemoveNodeModules,
+  [switch]$WhatIf
 )
 
 $ErrorActionPreference = 'Stop'
@@ -33,9 +34,13 @@ if (-not (Test-Path $ProfileDir)) { throw "找不到 profile 目录：$ProfileDi
 
 $pkgFile = Join-Path $ProfileDir 'package.json'
 $backupRoot = Join-Path $ProfileDir '.uninstall-backup'
-New-Item -ItemType Directory -Force -Path $backupRoot | Out-Null
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-Copy-Item $pkgFile (Join-Path $backupRoot "package.json.$stamp") -Force
+# 预览只读：旧脚本根本没有 -WhatIf，而 -RemoveNodeModules 会删掉整个 profile 的
+# node_modules —— 一个不可撤销的选项却没法先看会发生什么。
+if (-not $WhatIf) {
+  New-Item -ItemType Directory -Force -Path $backupRoot | Out-Null
+  Copy-Item $pkgFile (Join-Path $backupRoot "package.json.$stamp") -Force
+}
 
 $json = Get-Content $pkgFile -Raw -Encoding UTF8 | ConvertFrom-Json
 
@@ -46,6 +51,19 @@ $bundles = @()
 if ($json.dsh -and $json.dsh.profile -and $json.dsh.profile.bundles) {
   $bundles = @($json.dsh.profile.bundles | Where-Object { $_ -ne $PackageName })
   $json.dsh.profile.bundles = $bundles
+}
+
+if ($WhatIf) {
+  $inDeps = $json.dependencies -and ($json.dependencies.PSObject.Properties.Name -contains $PackageName)
+  Write-Host "[WhatIf] dependencies 里有 $PackageName ：$inDeps（会移除）"
+  Write-Host "[WhatIf] 写入后的 dsh.profile.bundles = [$($bundles -join ', ')]"
+  if ($RemoveNodeModules) {
+    Write-Host "[WhatIf] 会删除整个 node_modules 目录与 pnpm-lock.yaml（注意：不只是这个插件）"
+  } else {
+    Write-Host "[WhatIf] 会保留 node_modules（不删除任何文件）"
+  }
+  Write-Host "[WhatIf] 不改任何文件，也不创建备份。"
+  return
 }
 
 # 必须写 BOM-less UTF-8：PowerShell 5.1 的 Set-Content -Encoding UTF8 会写进 BOM，
